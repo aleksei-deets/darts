@@ -1,5 +1,6 @@
 import type { GameRules } from '@/features/game/domain/types'
 import { playerKey } from '@/features/matches/domain/player'
+import { computeStandings, getStandingsLeaders } from './standings'
 import type {
   Tournament,
   TournamentMatch,
@@ -18,6 +19,8 @@ export type ParticipantNameError = 'empty' | 'duplicate'
 
 export function getTournamentStatus(tournament: Tournament): TournamentStatus {
   if (tournament.finishedAt) return 'finished'
+  if (tournament.stage === 'playoff') return 'playoff'
+  if (countFinishedRegularMatches(tournament) >= tournament.plannedMatches) return 'regular_completed'
   return tournament.matches.length > 0 ? 'active' : 'draft'
 }
 
@@ -40,8 +43,9 @@ export function canEditParticipants(tournament: Tournament): boolean {
 
 /** Незавершённые партии тоже занимают место в лимите, иначе партий окажется больше запланированного. */
 export function canCreateMatch(tournament: Tournament): boolean {
+  const status = getTournamentStatus(tournament)
   return (
-    getTournamentStatus(tournament) !== 'finished' &&
+    (status === 'draft' || status === 'active') &&
     tournament.participants.length >= MIN_TOURNAMENT_PARTICIPANTS &&
     regularMatches(tournament).length < tournament.plannedMatches
   )
@@ -73,6 +77,8 @@ export function createTournament(input: {
     createdAt: input.createdAt,
     rules: { ...input.rules },
     plannedMatches: input.plannedMatches,
+    stage: 'regular',
+    winner: null,
     participants: [],
     matches: [],
     finishedAt: null,
@@ -111,7 +117,7 @@ export function removeParticipant(
   }
 }
 
-/** Регулярная партия: каждый участник турнира ровно один раз, меняется только порядок бросков. */
+/** Регулярная партия (каждый участник турнира ровно один раз, меняется только порядок бросков). */
 export function isFullLineup(tournament: Tournament, lineup: readonly string[]): boolean {
   const ids = new Set(tournament.participants.map((p) => p.id))
   return lineup.length === ids.size && new Set(lineup).size === ids.size && lineup.every((id) => ids.has(id))
@@ -158,7 +164,7 @@ export function recordMatchResult(
   if (!match || match.status !== 'pending') {
     throw new Error('Result can be recorded only for a pending match')
   }
-  const next: Tournament = {
+  return {
     ...tournament,
     matches: tournament.matches.map((m) =>
       m.id === input.matchId
@@ -166,9 +172,59 @@ export function recordMatchResult(
         : m,
     ),
   }
-  return countFinishedRegularMatches(next) >= next.plannedMatches
-    ? { ...next, finishedAt: input.finishedAt }
-    : next
+}
+
+/** Сетка плей-офф пока не реализована (этап лишь фиксирует выбор, победителя вносят вручную). */
+export function startPlayoff(tournament: Tournament): Tournament {
+  if (getTournamentStatus(tournament) !== 'regular_completed') {
+    throw new Error('Playoff can start only after the regular stage is completed')
+  }
+  return { ...tournament, stage: 'playoff' }
+}
+
+export function returnToStageChoice(tournament: Tournament): Tournament {
+  if (getTournamentStatus(tournament) !== 'playoff') {
+    throw new Error('Only a playoff stage without a winner can be left')
+  }
+  return { ...tournament, stage: 'regular' }
+}
+
+/** После регулярного этапа победителем может стать только лидер таблицы, а в плей-офф - любой участник. */
+export function finishTournament(
+  tournament: Tournament,
+  input: { winnerId: string; finishedAt: string },
+): Tournament {
+  const status = getTournamentStatus(tournament)
+
+  if (status === 'regular_completed') {
+    const leaders = getStandingsLeaders(computeStandings(tournament))
+    if (!leaders.some((s) => s.participantId === input.winnerId)) {
+      throw new Error('Winner must lead the standings')
+    }
+    return {
+      ...tournament,
+      winner: { participantId: input.winnerId, decidedBy: 'standings' },
+      finishedAt: input.finishedAt,
+    }
+  }
+
+  if (status === 'playoff') {
+    if (!tournament.participants.some((p) => p.id === input.winnerId)) {
+      throw new Error('Winner must be a tournament participant')
+    }
+    return {
+      ...tournament,
+      winner: { participantId: input.winnerId, decidedBy: 'playoff' },
+      finishedAt: input.finishedAt,
+    }
+  }
+
+  throw new Error(`Tournament cannot be finished in status "${status}"`)
+}
+
+export function getWinnerName(tournament: Tournament): string | null {
+  const winnerId = tournament.winner?.participantId
+  return tournament.participants.find((p) => p.id === winnerId)?.name ?? null
 }
 
 export function lineupNames(tournament: Tournament, lineup: readonly string[]): string[] {

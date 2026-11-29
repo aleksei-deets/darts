@@ -7,10 +7,14 @@ import {
   addParticipant as addParticipantRule,
   createRegularMatch,
   createTournament,
+  finishTournament,
   recordMatchResult as recordMatchResultRule,
   removeParticipant as removeParticipantRule,
   removePendingMatch,
+  returnToStageChoice as returnToStageChoiceRule,
+  startPlayoff as startPlayoffRule,
 } from '../domain/tournament'
+import { getReigningChampion } from '../domain/champion'
 import { createTournamentRepository } from '../storage'
 
 export const useTournamentStore = defineStore('tournament', () => {
@@ -23,6 +27,8 @@ export const useTournamentStore = defineStore('tournament', () => {
   const sortedTournaments = computed(() =>
     [...tournaments.value].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   )
+
+  const champion = computed(() => getReigningChampion(tournaments.value))
 
   function getById(id: string): Tournament | undefined {
     return tournaments.value.find((t) => t.id === id)
@@ -107,10 +113,28 @@ export const useTournamentStore = defineStore('tournament', () => {
     await commit(next)
   }
 
+  async function startPlayoff(tournamentId: string): Promise<void> {
+    await commit(startPlayoffRule(requireTournament(tournamentId)))
+  }
+
+  async function returnToStageChoice(tournamentId: string): Promise<void> {
+    await commit(returnToStageChoiceRule(requireTournament(tournamentId)))
+  }
+
+  async function finish(tournamentId: string, winnerId: string): Promise<void> {
+    await commit(
+      finishTournament(requireTournament(tournamentId), {
+        winnerId,
+        finishedAt: new Date().toISOString(),
+      }),
+    )
+  }
+
   return {
     tournaments,
     isLoaded,
     sortedTournaments,
+    champion,
 
     getById,
     load,
@@ -120,5 +144,8 @@ export const useTournamentStore = defineStore('tournament', () => {
     createMatch,
     removeMatch,
     recordMatchResult,
+    startPlayoff,
+    returnToStageChoice,
+    finish,
   }
 })

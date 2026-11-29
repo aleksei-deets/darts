@@ -12,12 +12,16 @@ import {
   canEditParticipants,
   countFinishedRegularMatches,
   getTournamentStatus,
+  getWinnerName,
 } from '../domain/tournament'
-import { computeStandings } from '../domain/standings'
+import { computeStandings, getStandingsLeaders } from '../domain/standings'
 import ParticipantsEditor from '../components/ParticipantsEditor.vue'
 import TournamentMatchList from '../components/TournamentMatchList.vue'
+import TournamentPlayoffPanel from '../components/TournamentPlayoffPanel.vue'
+import TournamentStageDecision from '../components/TournamentStageDecision.vue'
 import TournamentStandingsTable from '../components/TournamentStandingsTable.vue'
 import TournamentStatusBadge from '../components/TournamentStatusBadge.vue'
+import TournamentWinnerCard from '../components/TournamentWinnerCard.vue'
 
 const props = defineProps<{
   tournamentId: string
@@ -52,6 +56,20 @@ const view = computed(() => {
 
 const standings = computed(() => (tournament.value ? computeStandings(tournament.value) : []))
 
+const leaders = computed(() => getStandingsLeaders(standings.value))
+
+const winner = computed(() => {
+  const current = tournament.value
+  const name = current && getWinnerName(current)
+  if (!current?.winner || !current.finishedAt || !name) return null
+  return {
+    name,
+    decidedBy: current.winner.decidedBy,
+    finishedAt: current.finishedAt,
+    points: standings.value.find((s) => s.participantId === current.winner?.participantId)?.points ?? null,
+  }
+})
+
 const activeMatchId = computed(() => {
   const context = game.context
   return game.isGameStarted &&
@@ -79,6 +97,18 @@ function onStartMatch(matchId: string): void {
 function onRemoveMatch(matchId: string): void {
   if (!confirm(t('confirm_delete_match'))) return
   void store.removeMatch(props.tournamentId, matchId)
+}
+
+function onFinish(winnerId: string): void {
+  void store.finish(props.tournamentId, winnerId)
+}
+
+function onStartPlayoff(): void {
+  void store.startPlayoff(props.tournamentId)
+}
+
+function onReturnToStageChoice(): void {
+  void store.returnToStageChoice(props.tournamentId)
 }
 </script>
 
@@ -111,6 +141,21 @@ function onRemoveMatch(matchId: string): void {
       </div>
 
       <div class="col-lg-8 d-grid gap-3 align-content-start">
+        <TournamentWinnerCard v-if="winner" v-bind="winner" />
+        <TournamentStageDecision
+          v-else-if="view.status === 'regular_completed'"
+          :leaders="leaders"
+          :planned-matches="tournament.plannedMatches"
+          @finish="onFinish"
+          @playoff="onStartPlayoff"
+        />
+        <TournamentPlayoffPanel
+          v-else-if="view.status === 'playoff'"
+          :participants="tournament.participants"
+          @finish="onFinish"
+          @back="onReturnToStageChoice"
+        />
+
         <section class="card shadow-sm border-0">
           <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
             <span>

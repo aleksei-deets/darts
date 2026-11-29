@@ -5,7 +5,7 @@ export interface TournamentParticipant {
   name: string
 }
 
-/** `regular` — партии регулярного этапа со всеми участниками; `playoff` — будущая сетка 1-на-1 (BO3). */
+/** `regular` - партии регулярного этапа со всеми участниками; `playoff` - будущая сетка 1-на-1. */
 export type TournamentStage = 'regular' | 'playoff'
 
 export type TournamentMatchStatus = 'pending' | 'finished'
@@ -17,10 +17,10 @@ export interface TournamentMatchResult {
 
 export interface TournamentMatch {
   id: string
-  /** Порядковый номер партии внутри турнира, начиная с 1. */
+  /** Порядковый номер партии внутри турнира, начиная с 1 */
   number: number
   stage: TournamentStage
-  /** Id участников в порядке бросков. */
+  /** Id участников в порядке бросков */
   lineup: string[]
   status: TournamentMatchStatus
   createdAt: string
@@ -34,14 +34,25 @@ export interface Tournament {
   createdAt: string
   /** Правила фиксируются при создании и действуют для всех партий турнира. */
   rules: GameRules
-  /** Сколько партий регулярного этапа нужно сыграть; задаётся при создании, после последней турнир завершается. */
+  /** Сколько партий регулярного этапа нужно сыграть (задаётся при создании, после последней турнир завершается). */
   plannedMatches: number
+  /** `playoff` - после регулярного этапа выбран переход к плей-офф. */
+  stage: TournamentStage
+  winner: TournamentWinner | null
   participants: TournamentParticipant[]
   matches: TournamentMatch[]
   finishedAt: string | null
 }
 
-export type TournamentStatus = 'draft' | 'active' | 'finished'
+/** `standings` - лидер таблицы регулярного этапа;
+ * `playoff` - победитель плей-офф, указанный вручную. */
+export interface TournamentWinner {
+  participantId: string
+  decidedBy: 'standings' | 'playoff'
+}
+
+/** `regular_completed` - все запланированные партии сыграны, ждём выбора: завершить турнир или перейти к плей-офф. */
+export type TournamentStatus = 'draft' | 'active' | 'regular_completed' | 'playoff' | 'finished'
 
 export interface TournamentStanding {
   participantId: string
@@ -50,16 +61,18 @@ export interface TournamentStanding {
   position: number
   played: number
   points: number
-  /** `placeCounts[i]` — сколько раз участник занял место `i + 1`. */
+  /** `placeCounts[i]` - сколько раз участник занял место `i + 1`. */
   placeCounts: number[]
   averagePlace: number | null
-  /** На сколько позиций поднялся (+) или опустился (−) после последней завершённой партии; `null`, пока сравнивать не с чем. */
+  /** На сколько позиций поднялся (+) или опустился (−) после последней завершённой партии; `null`, если пока сравнивать не с чем. */
   positionChange: number | null
 }
 
-/** Действующий чемпион: назначен вручную или победитель последнего турнира — побеждает более позднее событие. */
+/** Действующий чемпион: назначен вручную или победитель последнего турнира - побеждает более позднее событие. */
 export interface Champion {
   name: string
   since: string
   source: 'manual' | 'tournament'
+  /** Турнир, в котором завоёван титул; `null` для назначенного вручную. */
+  tournamentId: string | null
 }

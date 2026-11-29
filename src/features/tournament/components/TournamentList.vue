@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { RouteName } from '@/shared/router/routeNames'
 import type { Tournament } from '../domain/types'
-import { countFinishedRegularMatches, getTournamentStatus } from '../domain/tournament'
+import { countFinishedRegularMatches, getTournamentStatus, getWinnerName } from '../domain/tournament'
 import TournamentStatusBadge from './TournamentStatusBadge.vue'
 
 const props = defineProps<{
@@ -17,6 +17,7 @@ const rows = computed(() =>
     id: tournament.id,
     name: tournament.name,
     status: getTournamentStatus(tournament),
+    winnerName: getWinnerName(tournament),
     createdAt: formatDate(tournament.createdAt),
     participantsLabel: t('tournament_participants_count', { count: tournament.participants.length }),
     matchesLabel: t('tournament_matches_count', {
@@ -45,7 +46,16 @@ const rows = computed(() =>
           {{ row.createdAt }} · {{ row.participantsLabel }} · {{ row.matchesLabel }}
         </span>
       </span>
-      <TournamentStatusBadge :status="row.status" />
+      <span class="d-flex flex-column flex-sm-row align-items-end align-items-sm-center gap-1 gap-sm-2 flex-shrink-0">
+        <span v-if="row.winnerName" class="small fw-bold winner-name">🏆 {{ row.winnerName }}</span>
+        <TournamentStatusBadge :status="row.status" />
+      </span>
     </RouterLink>
   </div>
 </template>
+
+<style scoped>
+.winner-name {
+  color: #856404;
+}
+</style>

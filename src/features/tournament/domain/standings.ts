@@ -82,6 +82,11 @@ function rankParticipants(
   return ranked
 }
 
+/** Все, кто делит 1-ю позицию (при полном равенстве победителя выбирают из них) */
+export function getStandingsLeaders(standings: readonly TournamentStanding[]): TournamentStanding[] {
+  return standings.filter((s) => s.position === 1 && s.played > 0)
+}
+
 export function computeStandings(tournament: Tournament): TournamentStanding[] {
   const matches = finishedRegularMatches(tournament)
   const current = rankParticipants(tournament.participants, matches)

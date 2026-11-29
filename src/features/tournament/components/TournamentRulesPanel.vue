@@ -73,6 +73,8 @@ const pointsHint = computed(() =>
           t('tournament_guide_p_finish', {
             draft: t('tournament_status_draft'),
             active: t('tournament_status_active'),
+            completed: t('tournament_status_regular_completed'),
+            playoff: t('tournament_status_playoff'),
             finished: t('tournament_status_finished'),
           })
         }}
