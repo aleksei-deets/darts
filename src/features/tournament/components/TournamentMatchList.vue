@@ -31,7 +31,8 @@ function formatResults(results: TournamentMatchResult[]): string {
 }
 
 const rows = computed(() =>
-  [...props.tournament.matches]
+  props.tournament.matches
+    .filter((match) => match.stage === 'regular')
     .sort((a, b) => b.number - a.number)
     .map((match) => {
       const dateIso = match.finishedAt ?? match.createdAt

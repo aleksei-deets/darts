@@ -3,7 +3,13 @@ import { computed } from 'vue'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { RouteName } from '@/shared/router/routeNames'
 import type { Tournament } from '../domain/types'
-import { countFinishedRegularMatches, getTournamentStatus, getWinnerName } from '../domain/tournament'
+import {
+  countFinishedRegularMatches,
+  getTournamentStatus,
+  getWinnerName,
+  hasRegularStage,
+} from '../domain/tournament'
+import { TOURNAMENT_FORMAT_TEXTS } from '../constants/formats'
 import TournamentStatusBadge from './TournamentStatusBadge.vue'
 
 const props = defineProps<{
@@ -20,10 +26,12 @@ const rows = computed(() =>
     winnerName: getWinnerName(tournament),
     createdAt: formatDate(tournament.createdAt),
     participantsLabel: t('tournament_participants_count', { count: tournament.participants.length }),
-    matchesLabel: t('tournament_matches_count', {
-      played: countFinishedRegularMatches(tournament),
-      total: tournament.plannedMatches,
-    }),
+    stageLabel: hasRegularStage(tournament.format)
+      ? t('tournament_matches_count', {
+          played: countFinishedRegularMatches(tournament),
+          total: tournament.plannedMatches,
+        })
+      : t(TOURNAMENT_FORMAT_TEXTS[tournament.format].label),
   })),
 )
 </script>
@@ -43,7 +51,7 @@ const rows = computed(() =>
       <span class="d-flex flex-column">
         <span class="fw-bold">{{ row.name }}</span>
         <span class="small text-muted">
-          {{ row.createdAt }} · {{ row.participantsLabel }} · {{ row.matchesLabel }}
+          {{ row.createdAt }} · {{ row.participantsLabel }} · {{ row.stageLabel }}
         </span>
       </span>
       <span class="d-flex flex-column flex-sm-row align-items-end align-items-sm-center gap-1 gap-sm-2 flex-shrink-0">

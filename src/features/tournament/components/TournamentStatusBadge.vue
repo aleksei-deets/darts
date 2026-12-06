@@ -15,6 +15,8 @@ const badge = computed(() => {
       return { text: t('tournament_status_active'), className: 'text-bg-success' }
     case 'regular_completed':
       return { text: t('tournament_status_regular_completed'), className: 'text-bg-info' }
+    case 'playoff_setup':
+      return { text: t('tournament_status_playoff_setup'), className: 'text-bg-info' }
     case 'playoff':
       return { text: t('tournament_status_playoff'), className: 'text-bg-primary' }
     case 'finished':

@@ -11,12 +11,11 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   finish: [winnerId: string]
-  playoff: []
 }>()
 
 const { t } = useI18n()
 
-const step = shallowRef<'choose' | 'confirm'>('choose')
+const step = shallowRef<'review' | 'confirm'>('review')
 const pickedLeaderId = shallowRef<string | null>(null)
 
 const isTie = computed(() => props.leaders.length > 1)
@@ -47,32 +46,12 @@ function onConfirm(): void {
     </div>
 
     <div class="card-body">
-      <p class="mb-3">{{ t('stage_decision_text', { total: plannedMatches }) }}</p>
+      <p class="mb-1">{{ t('stage_decision_text', { total: plannedMatches }) }}</p>
+      <p class="mb-3">{{ finishDescription }}</p>
 
-      <div v-if="step === 'choose'" class="row g-3">
-        <div class="col-md-6">
-          <div class="stage-option h-100 border rounded p-3 d-flex flex-column">
-            <h6 class="fw-bold d-flex flex-wrap align-items-center gap-2">
-              ⚔️ {{ t('stage_option_playoff_title') }}
-              <span class="badge text-bg-secondary fw-normal">{{ t('badge_in_development') }}</span>
-            </h6>
-            <p class="small text-muted flex-grow-1">{{ t('stage_option_playoff_text') }}</p>
-            <button type="button" class="btn btn-outline-primary" @click="emit('playoff')">
-              {{ t('btn_go_to_playoff') }}
-            </button>
-          </div>
-        </div>
-
-        <div class="col-md-6">
-          <div class="stage-option h-100 border rounded p-3 d-flex flex-column">
-            <h6 class="fw-bold">🏆 {{ t('stage_option_finish_title') }}</h6>
-            <p class="small text-muted flex-grow-1">{{ finishDescription }}</p>
-            <button type="button" class="btn btn-success" @click="step = 'confirm'">
-              {{ t('btn_finish_tournament') }}
-            </button>
-          </div>
-        </div>
-      </div>
+      <button v-if="step === 'review'" type="button" class="btn btn-success" @click="step = 'confirm'">
+        {{ t('btn_finish_tournament') }}
+      </button>
 
       <template v-else>
         <fieldset v-if="isTie" class="mb-3">
@@ -95,7 +74,7 @@ function onConfirm(): void {
         <TournamentFinishConfirm
           :winner-name="winner?.name ?? null"
           @confirm="onConfirm"
-          @cancel="step = 'choose'"
+          @cancel="step = 'review'"
         />
       </template>
     </div>

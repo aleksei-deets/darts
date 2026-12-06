@@ -38,6 +38,7 @@ export const useGameStore = defineStore('game', () => {
   const endWithDouble = shallowRef(DEFAULT_GAME_RULES.endWithDouble)
   const startScore = shallowRef(DEFAULT_GAME_RULES.startScore)
   const dartsPerTurn = shallowRef(DEFAULT_GAME_RULES.dartsPerTurn)
+  const finishOnFirstCheckout = shallowRef(false)
   const context = shallowRef<MatchContext>(CASUAL_CONTEXT)
 
   // ─── Множитель (только для классической доски)
@@ -85,6 +86,7 @@ export const useGameStore = defineStore('game', () => {
     playToLast.value = config.playToLast
     endWithDouble.value = config.endWithDouble
     dartsPerTurn.value = config.dartsPerTurn
+    finishOnFirstCheckout.value = config.finishOnFirstCheckout ?? false
     currentPlayerIndex.value = 0
     currentPlace.value = 1
     roundNumber.value = 1
@@ -199,6 +201,17 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function advanceToNextPlayer(): void {
+    if (finishOnFirstCheckout.value && players.value.some((p) => p.isFinished)) {
+      const place = players.value.filter((p) => p.isFinished).length + 1
+      for (const player of players.value) {
+        if (player.isFinished) continue
+        player.isFinished = true
+        player.place = place
+      }
+      endGame()
+      return
+    }
+
     const oldIdx = currentPlayerIndex.value
     const nextIdx = (oldIdx + 1) % players.value.length
 
@@ -296,12 +309,14 @@ export const useGameStore = defineStore('game', () => {
       dartsPerTurn: dartsPerTurn.value,
       playToLast: playToLast.value,
       endWithDouble: endWithDouble.value,
+      finishOnFirstCheckout: finishOnFirstCheckout.value,
     })
   }
 
   function newGame(): void {
     clearGameState()
     context.value = CASUAL_CONTEXT
+    finishOnFirstCheckout.value = false
     players.value = []
     currentPlayerIndex.value = 0
     multiplier.value = 1
@@ -338,6 +353,7 @@ export const useGameStore = defineStore('game', () => {
       startScore: startScore.value,
       endWithDouble: endWithDouble.value,
       dartsPerTurn: dartsPerTurn.value,
+      finishOnFirstCheckout: finishOnFirstCheckout.value,
       context: context.value,
     }
     saveGameState(state)
@@ -360,6 +376,7 @@ export const useGameStore = defineStore('game', () => {
     startScore.value = state.startScore
     endWithDouble.value = state.endWithDouble
     dartsPerTurn.value = state.dartsPerTurn
+    finishOnFirstCheckout.value = state.finishOnFirstCheckout
     context.value = state.context
     multiplier.value = 1
     isProcessingTurn.value = false
@@ -394,6 +411,7 @@ export const useGameStore = defineStore('game', () => {
     endWithDouble,
     multiplier,
     dartsPerTurn,
+    finishOnFirstCheckout,
     context,
     bustModalVisible,
     winModalData,

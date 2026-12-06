@@ -29,9 +29,8 @@ const { t, formatDate } = useI18n()
             >
               {{ t('champion_source', { name: tournament.name }) }}
             </RouterLink>
-            ·
           </template>
-          {{ t('champion_since', { date: formatDate(champion.since) }) }}
+          <div>{{ t('champion_since', { date: formatDate(champion.since) }) }}</div>
         </div>
       </div>
     </div>

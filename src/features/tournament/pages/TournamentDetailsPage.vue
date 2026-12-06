@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { useGameStore } from '@/features/game/stores/gameStore'
 import GameRulesSummary from '@/features/game/components/GameRulesSummary.vue'
 import { useI18n } from '@/shared/i18n/useI18n'
@@ -7,17 +7,25 @@ import { RouteName } from '@/shared/router/routeNames'
 import PageHeader from '@/shared/components/PageHeader.vue'
 import { useTournamentStore } from '../stores/tournamentStore'
 import { useTournamentMatchLauncher } from '../composables/useTournamentMatchLauncher'
+import { TOURNAMENT_FORMAT_TEXTS } from '../constants/formats'
+import type { PlayoffRoundSettings } from '../domain/types'
 import {
   canCreateMatch,
   canEditParticipants,
+  canReorderPlayoffSeeds,
+  canResetPlayoff,
+  canStartPlayoff,
   countFinishedRegularMatches,
+  getDefaultPlayoffSeeds,
   getTournamentStatus,
   getWinnerName,
+  hasRegularStage,
 } from '../domain/tournament'
 import { computeStandings, getStandingsLeaders } from '../domain/standings'
 import ParticipantsEditor from '../components/ParticipantsEditor.vue'
 import TournamentMatchList from '../components/TournamentMatchList.vue'
-import TournamentPlayoffPanel from '../components/TournamentPlayoffPanel.vue'
+import TournamentPlayoffBracket from '../components/TournamentPlayoffBracket.vue'
+import TournamentPlayoffSetup from '../components/TournamentPlayoffSetup.vue'
 import TournamentStageDecision from '../components/TournamentStageDecision.vue'
 import TournamentStandingsTable from '../components/TournamentStandingsTable.vue'
 import TournamentStatusBadge from '../components/TournamentStatusBadge.vue'
@@ -34,6 +42,8 @@ const { t, formatDate } = useI18n()
 
 const tournament = computed(() => store.getById(props.tournamentId))
 
+const startingPlayoff = shallowRef(false)
+
 const view = computed(() => {
   const current = tournament.value
   if (!current) return null
@@ -45,8 +55,13 @@ const view = computed(() => {
     status: getTournamentStatus(current),
     title: t('tournament_title', { name: current.name }),
     dates: dates.join(' · '),
+    format: t(TOURNAMENT_FORMAT_TEXTS[current.format].label),
+    hasRegularStage: hasRegularStage(current.format),
     participantsLocked: !canEditParticipants(current),
     canCreateMatch: canCreateMatch(current),
+    canStartPlayoff: canStartPlayoff(current),
+    canReorderSeeds: canReorderPlayoffSeeds(current),
+    canResetPlayoff: canResetPlayoff(current),
     matchesProgress: t('tournament_matches_progress', {
       played: countFinishedRegularMatches(current),
       total: current.plannedMatches,
@@ -57,6 +72,8 @@ const view = computed(() => {
 const standings = computed(() => (tournament.value ? computeStandings(tournament.value) : []))
 
 const leaders = computed(() => getStandingsLeaders(standings.value))
+
+const defaultSeeds = computed(() => (tournament.value ? getDefaultPlayoffSeeds(tournament.value) : []))
 
 const winner = computed(() => {
   const current = tournament.value
@@ -103,12 +120,25 @@ function onFinish(winnerId: string): void {
   void store.finish(props.tournamentId, winnerId)
 }
 
-function onStartPlayoff(): void {
-  void store.startPlayoff(props.tournamentId)
+async function onStartPlayoff(input: { seeds: string[]; rounds: PlayoffRoundSettings[] }): Promise<void> {
+  if (startingPlayoff.value) return
+  startingPlayoff.value = true
+  try {
+    await store.startPlayoff(props.tournamentId, input)
+  } finally {
+    startingPlayoff.value = false
+  }
 }
 
-function onReturnToStageChoice(): void {
-  void store.returnToStageChoice(props.tournamentId)
+function onResetPlayoff(): void {
+  void store.resetPlayoff(props.tournamentId)
+}
+
+async function onPlayPlayoffMatch(playoffMatchId: string): Promise<void> {
+  if (!launcher.confirmReplaceActiveGame()) return
+  const playoffGame = await store.startPlayoffGame(props.tournamentId, playoffMatchId)
+  const current = store.getById(props.tournamentId)
+  if (current) await launcher.play(current, playoffGame)
 }
 </script>
 
@@ -135,6 +165,10 @@ function onReturnToStageChoice(): void {
         <section class="card shadow-sm border-0">
           <div class="card-header bg-white fw-bold">{{ t('tournament_rules_title') }}</div>
           <div class="card-body">
+            <dl class="row mb-0 small">
+              <dt class="col-6 fw-normal text-muted">{{ t('label_tournament_format') }}</dt>
+              <dd class="col-6 mb-1 fw-bold text-end">{{ view.format }}</dd>
+            </dl>
             <GameRulesSummary :rules="tournament.rules" />
           </div>
         </section>
@@ -147,16 +181,28 @@ function onReturnToStageChoice(): void {
           :leaders="leaders"
           :planned-matches="tournament.plannedMatches"
           @finish="onFinish"
-          @playoff="onStartPlayoff"
         />
-        <TournamentPlayoffPanel
-          v-else-if="view.status === 'playoff'"
+        <TournamentPlayoffSetup
+          v-else-if="view.canStartPlayoff"
           :participants="tournament.participants"
-          @finish="onFinish"
-          @back="onReturnToStageChoice"
+          :default-seeds="defaultSeeds"
+          :default-start-score="tournament.rules.startScore"
+          :can-reorder="view.canReorderSeeds"
+          :submitting="startingPlayoff"
+          @start="onStartPlayoff"
         />
 
-        <section class="card shadow-sm border-0">
+        <TournamentPlayoffBracket
+          v-if="tournament.playoff"
+          :tournament="tournament"
+          :active-match-id="activeMatchId"
+          :can-reset="view.canResetPlayoff"
+          @play="onPlayPlayoffMatch"
+          @resume="launcher.resume()"
+          @reset="onResetPlayoff"
+        />
+
+        <section v-if="view.hasRegularStage" class="card shadow-sm border-0">
           <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
             <span>
               {{ t('tournament_matches_title') }}
@@ -181,7 +227,7 @@ function onReturnToStageChoice(): void {
           </div>
         </section>
 
-        <TournamentStandingsTable :standings="standings" />
+        <TournamentStandingsTable v-if="view.hasRegularStage" :standings="standings" />
       </div>
     </div>
   </div>
