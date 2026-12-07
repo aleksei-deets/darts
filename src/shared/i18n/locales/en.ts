@@ -144,7 +144,7 @@ export const en: TranslationMap = {
   champion_source: 'Winner of “{{name}}”',
   champion_since: 'since {{date}}',
   tournament_table_empty: 'Standings will appear after the first finished match.',
-  standings_th_position: 'Pos.',
+  standings_th_position: 'Position',
   standings_th_place_count: 'Times finished in place {{place}}',
   standings_th_avg_place: 'Avg. place',
   standings_th_points: 'Points',
@@ -235,7 +235,7 @@ export const en: TranslationMap = {
   tournament_guide_p_playoff:
     'All tournament participants take part. Seeding: in the “{{regularPlayoff}}” format it follows the final group stage standings, in the “{{playoff}}” format the order is set before the start. Pairs are made top-down (1st vs 2nd, 3rd vs 4th…); with an odd number of participants the top one advances to the next round without playing. The loser of the round’s last match is knocked out, everyone else advances, with each match winner placed above its loser — so one participant leaves every round until two remain in the final.',
   tournament_guide_p_playoff_matches:
-    'A match can be played as soon as both opponents are known, without waiting for the other matches of the round. The number of games per match and the points to play to are set for each round before the playoff starts (by default, the points from the tournament rules): whoever first wins more than half of the games wins the match. A game ends at the first checkout; the higher-placed player of the pair throws first in game 1, then they alternate. Until any game has started, the playoff settings can be changed.',
+    'A match can be played as soon as both opponents are known, without waiting for the other matches of the round. The number of games per match and the points to play to are set for each round before the playoff starts (by default, the points from the tournament rules): whoever first wins more than half of the games wins the match. A game ends at the first checkout; the higher-placed player of the pair throws first in game 1, and each next game is started by the loser of the previous one. Until any game has started, the playoff settings can be changed.',
   tournament_guide_h_finish: '7. Finish',
   tournament_guide_p_finish:
     'In the “{{regular}}” format, once the last planned match is played, press “Finish tournament” — the standings leader becomes the winner (if several participants share first place, you pick the winner among them). In formats with a playoff, the winner of the final wins the tournament and it finishes automatically. Tournament statuses: “{{draft}}” → “{{active}}” → “{{completed}}” or “{{playoffSetup}}” → “{{playoff}}” → “{{finished}}”.',

@@ -116,10 +116,11 @@ export const useGameStore = defineStore('game', () => {
     )
     multiplier.value = 1
 
-    if (currentTurnThrows.value.length === dartsPerTurn.value) {
-      isProcessingTurn.value = true
-      setTimeout(() => finishTurn(), AUTO_FINISH_DELAY_MS)
-    } else if (currentPlayer.value.score - currentTurnSum.value <= 0) {
+    // Ход прерывается досрочно, как только исход ясен: закрытие или перебор (в т. ч. остаток 1 при закрытии удвоением).
+    const isTurnDecided =
+      currentTurnThrows.value.length === dartsPerTurn.value ||
+      evaluateTurn(currentPlayer.value.score, currentTurnThrows.value, endWithDouble.value) !== 'scored'
+    if (isTurnDecided) {
       isProcessingTurn.value = true
       setTimeout(() => finishTurn(), AUTO_FINISH_DELAY_MS)
     }

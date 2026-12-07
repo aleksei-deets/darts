@@ -211,12 +211,15 @@ export function isPlayable(match: PlayoffMatchState): boolean {
   return match.status === 'ready' || match.status === 'in_progress'
 }
 
-/** Начинающий чередуется: в нечётных играх первым бросает `home`. */
+/** 1-ю игру начинает `home`, каждую следующую - проигравший предыдущую. */
 export function nextGameLineup(match: PlayoffMatchState): string[] {
   const { participantId: homeId } = match.home
   const { participantId: awayId } = match.away
   if (!homeId || !awayId) throw new Error(`Playoff match "${match.id}" has unknown opponents`)
-  return match.games.length % 2 === 0 ? [homeId, awayId] : [awayId, homeId]
+
+  const lastGame = match.games.filter((g) => g.status === 'finished').at(-1)
+  const lastWinnerId = lastGame ? getGameWinnerId(lastGame.results) : null
+  return lastWinnerId === homeId ? [awayId, homeId] : [homeId, awayId]
 }
 
 /** Станет ли победа `winnerId` в текущей игре решающей для матча. */
